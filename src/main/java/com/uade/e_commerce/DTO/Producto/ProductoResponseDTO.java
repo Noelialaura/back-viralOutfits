@@ -19,6 +19,7 @@ public class ProductoResponseDTO {
     private String descripcion;
     private Double precio;
     private String marca;
+    
     private CategoriaResponseDTO categoria;
     private List<VarianteProductoResponseDTO> variantes;
 }

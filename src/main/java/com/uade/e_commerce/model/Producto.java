@@ -40,6 +40,7 @@ public class Producto {
 
     @Column(length = 100)
     private String marca;
+    
 
     @ManyToOne
     @JoinColumn(name = "categoria_id", nullable = false)

@@ -18,8 +18,9 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import com.uade.e_commerce.security.JwtAuthenticationEntryPoint;
 import com.uade.e_commerce.security.JwtAuthenticationFilter;
 import com.uade.e_commerce.security.RestAccessDeniedHandler;
-
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 @Configuration
+@EnableMethodSecurity
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
@@ -98,7 +99,20 @@ public class SecurityConfig {
 
                 // CARRITO
 
-                // El carrito es del comprador: el ADMIN administra, no compra.
+                // Operaciones administrativas: solo ADMIN
+                .requestMatchers("/api/carrito/admin")
+                    .hasRole("ADMIN")
+
+                .requestMatchers(HttpMethod.GET, "/api/carrito/*")
+                    .hasRole("ADMIN")
+
+                .requestMatchers(HttpMethod.POST, "/api/carrito")
+                    .hasRole("ADMIN")
+
+                .requestMatchers(HttpMethod.DELETE, "/api/carrito/*")
+                    .hasRole("ADMIN")
+
+                // Operaciones del carrito de compras: solo CLIENTE
                 .requestMatchers("/api/carrito/**")
                     .hasRole("CLIENTE")
 

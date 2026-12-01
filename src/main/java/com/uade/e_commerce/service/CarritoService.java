@@ -1,3 +1,4 @@
+
 package com.uade.e_commerce.service;
 
 import java.time.LocalDateTime;
@@ -39,6 +40,69 @@ public class CarritoService {
         this.varianteProductoRepository = varianteProductoRepository;
     }
 
+    // ==========================
+    // CRUD GENERAL DE CARRITO
+    // ==========================
+
+    // Obtener todos los carritos
+    public List<CarritoResponseDTO> getAll() {
+        return carritoRepository.getAll()
+                .stream()
+                .map(this::toResponseDTO)
+                .toList();
+    }
+
+    // Obtener carrito por ID
+    public CarritoResponseDTO getByID(Long id) {
+        Carrito carrito = carritoRepository.getByID(id)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Carrito no encontrado con id " + id));
+
+        return toResponseDTO(carrito);
+    }
+
+    // Agregar un carrito
+    public CarritoResponseDTO add(Carrito carrito) {
+
+        if (carrito.getUsuario() == null ||
+                carrito.getUsuario().getId() == null) {
+            throw new BusinessRuleException(
+                    "El carrito debe tener un usuario");
+        }
+
+        Usuario usuario = usuarioRepository.findById(
+                carrito.getUsuario().getId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Usuario no encontrado"));
+
+        if (carritoRepository.findByUsuarioId(usuario.getId()).isPresent()) {
+            throw new BusinessRuleException(
+                    "El usuario ya tiene un carrito");
+        }
+
+        carrito.setUsuario(usuario);
+        carrito.setFechaCreacion(LocalDateTime.now());
+
+        if (carrito.getCarritoItems() == null) {
+            carrito.setCarritoItems(new ArrayList<>());
+        }
+
+        return toResponseDTO(carritoRepository.add(carrito));
+    }
+
+    // Eliminar carrito por ID
+    public void delete(Long id) {
+        carritoRepository.getByID(id)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Carrito no encontrado con id " + id));
+
+        carritoRepository.delete(id);
+    }
+
+    // ==========================
+    // OPERACIONES DEL USUARIO
+    // ==========================
+
     public CarritoResponseDTO obtenerCarritoPorUsuario(Long usuarioId) {
         Carrito carrito = obtenerOCrearCarrito(usuarioId);
         return toResponseDTO(carrito);
@@ -54,17 +118,16 @@ public class CarritoService {
             carrito.setCarritoItems(new ArrayList<>());
         }
 
-        // Buscar si ya esta en el carrito
         Optional<CarritoItem> itemExistente = carrito.getCarritoItems().stream()
                 .filter(item -> item.getVarianteProducto().getId().equals(variante.getId()))
                 .findFirst();
 
         int cantidadFinal = dto.getCantidad();
+
         if (itemExistente.isPresent()) {
             cantidadFinal += itemExistente.get().getCantidad();
         }
 
-        // Validar stock disponible
         if (cantidadFinal > variante.getStock()) {
             throw new BusinessRuleException("Stock insuficiente para el producto seleccionado. Stock disponible: " + variante.getStock());
         }
@@ -91,6 +154,7 @@ public class CarritoService {
                 .orElseThrow(() -> new ResourceNotFoundException("El item con id " + itemId + " no se encuentra en el carrito"));
 
         VarianteProducto variante = item.getVarianteProducto();
+
         if (dto.getCantidad() > variante.getStock()) {
             throw new BusinessRuleException("Stock insuficiente para el producto seleccionado. Stock disponible: " + variante.getStock());
         }
@@ -104,6 +168,7 @@ public class CarritoService {
         Carrito carrito = obtenerOCrearCarrito(usuarioId);
 
         boolean eliminado = carrito.getCarritoItems().removeIf(item -> item.getId().equals(itemId));
+
         if (!eliminado) {
             throw new ResourceNotFoundException("El item con id " + itemId + " no se encuentra en el carrito");
         }
@@ -114,6 +179,7 @@ public class CarritoService {
     public CarritoResponseDTO vaciarCarrito(Long usuarioId) {
         Carrito carrito = obtenerOCrearCarrito(usuarioId);
         carrito.getCarritoItems().clear();
+
         return toResponseDTO(carritoRepository.save(carrito));
     }
 
@@ -121,13 +187,19 @@ public class CarritoService {
         return carritoRepository.findByUsuarioId(usuarioId).orElseGet(() -> {
             Usuario usuario = usuarioRepository.findById(usuarioId)
                     .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con id " + usuarioId));
+
             Carrito nuevoCarrito = new Carrito();
             nuevoCarrito.setUsuario(usuario);
             nuevoCarrito.setFechaCreacion(LocalDateTime.now());
             nuevoCarrito.setCarritoItems(new ArrayList<>());
+
             return carritoRepository.save(nuevoCarrito);
         });
     }
+
+    // ==========================
+    // CONVERSIÓN A DTO
+    // ==========================
 
     private CarritoResponseDTO toResponseDTO(Carrito carrito) {
         List<CarritoItemResponseDTO> itemsDTO = carrito.getCarritoItems().stream().map(item -> {
