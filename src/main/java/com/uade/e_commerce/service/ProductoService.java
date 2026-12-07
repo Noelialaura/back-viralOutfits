@@ -2,7 +2,14 @@ package com.uade.e_commerce.service;
 
 import java.util.List;
 
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+
+import java.util.Set;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 
 import com.uade.e_commerce.DTO.Categoria.CategoriaResponseDTO;
 import com.uade.e_commerce.DTO.Producto.ProductoRequestDTO;
@@ -16,6 +23,7 @@ import com.uade.e_commerce.repository.CarritoItemRepository;
 import com.uade.e_commerce.repository.CategoriaRepository;
 import com.uade.e_commerce.repository.PedidoItemRepository;
 import com.uade.e_commerce.repository.ProductoRepository;
+import com.uade.e_commerce.repository.ProductoSpecs;
 
 import jakarta.transaction.Transactional;
 
@@ -28,6 +36,9 @@ public class ProductoService {
     private final PedidoItemRepository pedidoItemRepository;
     private final CarritoItemRepository carritoItemRepository;
 
+   
+    
+
     public ProductoService(ProductoRepository productoRepository,
             CategoriaRepository categoriaRepository,
             PedidoItemRepository pedidoItemRepository,
@@ -37,21 +48,41 @@ public class ProductoService {
         this.pedidoItemRepository = pedidoItemRepository;
         this.carritoItemRepository = carritoItemRepository;
     }
+    private static final Set<String> CAMPOS_ORDENABLES = Set.of("id", "nombre", "precio", "marca");
 
-    public List<ProductoResponseDTO> getProductos(Long categoriaId) {
-        List<Producto> productos;
+    public Page<ProductoResponseDTO> getProductos(String nombre, String marca,
+                                              List<String> categoria, List<String> talle,
+                                              List<String> color, Boolean enStock,
+                                              Double precioMin, Double precioMax,
+                                              Pageable pageable) {
 
-        if (categoriaId == null) {
-            productos = productoRepository.findAllByOrderByNombreAsc();
-        } else {
-            buscarCategoria(categoriaId);
-            productos = productoRepository.findByCategoriaIdOrderByNombreAsc(categoriaId);
+    pageable.getSort().forEach(o -> {
+        if (!CAMPOS_ORDENABLES.contains(o.getProperty())) {
+            throw new IllegalArgumentException("Campo de orden inválido: " + o.getProperty());
         }
+    });
 
-        return productos.stream()
-                .map(this::toResponseDTO)
-                .toList();
+    if (precioMin != null && precioMin < 0) {
+        throw new IllegalArgumentException("precioMin no puede ser negativo");
     }
+    if (precioMin != null && precioMax != null && precioMin > precioMax) {
+        throw new IllegalArgumentException("precioMin no puede ser mayor que precioMax");
+    }
+
+    Specification<Producto> spec = Specification
+            .where(ProductoSpecs.nombreContiene(nombre))
+            .and(ProductoSpecs.marca(marca))
+            .and(ProductoSpecs.categoriaNombreIn(categoria))
+            .and(ProductoSpecs.talleIn(talle))
+            .and(ProductoSpecs.colorIn(color))
+            .and(ProductoSpecs.enStock(enStock))
+            .and(ProductoSpecs.precioMin(precioMin))
+            .and(ProductoSpecs.precioMax(precioMax));
+
+    return productoRepository.findAll(spec, pageable).map(this::toResponseDTO);
+}
+
+    
 
     public ProductoResponseDTO crearProducto(ProductoRequestDTO dto) {
         Producto producto = new Producto();
