@@ -17,7 +17,10 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
-@RestControllerAdvice
+import io.swagger.v3.oas.annotations.Hidden;
+
+@Hidden
+@RestControllerAdvice(basePackages = "com.uade.e_commerce.controller")
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(ResourceNotFoundException.class)
@@ -55,15 +58,11 @@ public class GlobalExceptionHandler {
         return construir(HttpStatus.BAD_REQUEST, "Error de validacion en los datos enviados", request, detalles);
     }
 
-    // Los 403 que lanzan los services (por ejemplo, consultar un pedido ajeno) salen con el
-    // mismo formato ApiError que el resto de los errores de la API.
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiError> manejarAccesoDenegado(AccessDeniedException ex, WebRequest request) {
         return construir(HttpStatus.FORBIDDEN, ex.getMessage(), request, List.of());
     }
 
-    // JSON mal formado o con un valor que no entra en el tipo destino (por ejemplo, un
-    // estadoPedido que no existe en el enum).
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiError> manejarJsonInvalido(HttpMessageNotReadableException ex, WebRequest request) {
         return construir(HttpStatus.BAD_REQUEST,
@@ -71,7 +70,6 @@ public class GlobalExceptionHandler {
                 request, List.of());
     }
 
-    // Parametro de URL con el tipo equivocado, por ejemplo /api/productos/abc.
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ApiError> manejarTipoInvalido(MethodArgumentTypeMismatchException ex, WebRequest request) {
         return construir(HttpStatus.BAD_REQUEST,
@@ -90,8 +88,6 @@ public class GlobalExceptionHandler {
                 "El metodo " + ex.getMethod() + " no esta permitido en esta ruta", request, List.of());
     }
 
-    // Red de seguridad, siempre ultimo: sin esto cualquier excepcion no contemplada sale como el
-    // 500 crudo de Spring en vez de respetar el formato ApiError del resto de la API.
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> manejarErrorInesperado(Exception ex, WebRequest request) {
         return construir(HttpStatus.INTERNAL_SERVER_ERROR,
